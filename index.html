@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Maze - Progression & Éditeur</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Courier New',monospace;display:flex;justify-content:center;align-items:center;min-height:100vh;padding:20px;transition:background .5s;background:#111;color:#fff}
+#ecran{border:3px solid var(--c);padding:25px;background:#000;box-shadow:0 0 40px var(--g);text-align:center;max-width:95vw;max-height:95vh;overflow:auto;transition:all .5s;--c:#f00;--g:rgba(255,0,0,.6);--f:#880000;--l:#ff6666}
+body.diff-1 #ecran{--c:#f00;--g:rgba(255,0,0,.6);--f:#880000;--l:#ff6666}
+body.diff-2 #ecran{--c:#ff8800;--g:rgba(255,136,0,.6);--f:#884400;--l:#ffbb55}
+body.diff-3 #ecran{--c:#00dd44;--g:rgba(0,221,68,.6);--f:#006622;--l:#66ff88}
+body.diff-4 #ecran{--c:#aa44ff;--g:rgba(170,68,255,.6);--f:#550088;--l:#cc88ff}
+body.diff-1{background:radial-gradient(circle,#220000,#000)}
+body.diff-2{background:radial-gradient(circle,#221100,#000)}
+body.diff-3{background:radial-gradient(circle,#002211,#000)}
+body.diff-4{background:radial-gradient(circle,#110022,#000)}
+h1{color:var(--c);text-shadow:0 0 15px var(--c);margin-bottom:15px;letter-spacing:4px;font-size:28px}
+.menu-item{padding:14px 24px;cursor:pointer;transition:all .2s;margin:10px auto;border:2px solid var(--c);max-width:350px;font-size:15px;letter-spacing:1px}
+.menu-item:hover,.btn:hover,.niveau-card:hover,.perso-card .nom:hover{background:var(--c);color:#000;box-shadow:0 0 15px var(--c)}
+.menu-item:hover{transform:scale(1.03)}
+canvas{display:block;margin:15px auto;border:2px solid var(--c);box-shadow:0 0 20px var(--g);image-rendering:pixelated;max-width:90vw;max-height:65vh}
+.info{color:var(--l);margin:8px 0;font-size:14px}
+.btn{padding:10px 22px;border:2px solid var(--c);color:#fff;cursor:pointer;margin:5px;background:transparent;font-family:inherit;font-size:14px;transition:all .2s;letter-spacing:1px}
+.hud{display:flex;justify-content:space-between;padding:8px 15px;color:var(--l);font-size:14px;border:1px solid var(--f);margin-bottom:10px;background:rgba(0,0,0,.5)}
+.hidden{display:none!important}
+.sous-titre{color:var(--l);font-size:13px;margin-bottom:15px;letter-spacing:1px}
+.difficultes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px;max-width:900px;margin:20px auto}
+.diff-card{border:3px solid;padding:20px 15px;cursor:pointer;transition:all .3s;background:rgba(0,0,0,.7)}
+.diff-card:hover{transform:translateY(-5px)}
+.d1{border-color:#f00}.d1 .diff-nom{color:#ff6666;text-shadow:0 0 10px #f00}
+.d2{border-color:#ff8800}.d2 .diff-nom{color:#ffbb55;text-shadow:0 0 10px #ff8800}
+.d3{border-color:#00dd44}.d3 .diff-nom{color:#66ff88;text-shadow:0 0 10px #00dd44}
+.d4{border-color:#aa44ff}.d4 .diff-nom{color:#cc88ff;text-shadow:0 0 10px #aa44ff}
+.diff-card.locked{border-color:#333;cursor:not-allowed;opacity:.6}
+.diff-card.locked:hover{transform:none}
+.diff-card.locked .diff-nom{color:#666;text-shadow:none}
+.diff-nom{font-size:22px;font-weight:bold;margin-bottom:10px;letter-spacing:2px}
+.diff-desc{font-size:12px;color:#aaa;margin-bottom:12px}
+.progression-bar{width:100%;height:12px;background:#222;border:1px solid #444;margin:8px 0;overflow:hidden}
+.progression-fill{height:100%;transition:width .5s}
+.progression-text{font-size:13px;margin-top:5px}
+.lock-icon{font-size:40px;margin:10px 0}
+.grille-niveaux{display:grid;grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:8px;max-width:800px;margin:20px auto}
+.niveau-card{border:2px solid var(--c);padding:8px 4px;cursor:pointer;transition:all .2s;background:rgba(0,0,0,.6);font-size:12px}
+.niveau-card:hover{transform:scale(1.08)}
+.niveau-card.termine{border-color:var(--l)}
+.niveau-card.parfait{border-color:#ffdd00;box-shadow:0 0 8px rgba(255,221,0,.5)}
+.niveau-num{font-size:14px;font-weight:bold;margin-bottom:3px}
+.etoile-pleine{color:#ffdd00;text-shadow:0 0 5px #ffdd00}
+.etoile-vide{color:#333}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+#victoire h1{animation:pulse 1.5s infinite}
+.editeur-container{display:flex;flex-direction:column;align-items:center;gap:12px}
+.editeur-grille{display:grid;gap:1px;background:#222;padding:8px;border:2px solid var(--c);user-select:none;touch-action:none}
+.cell{width:var(--cs,28px);height:var(--cs,28px);cursor:pointer;border:1px solid #2a2a2a}
+.cell.mur{background:var(--c)}.cell.sol{background:#1a1a1a}.cell.depart{background:#0ff}.cell.arrivee{background:#fd0}.cell.bouton{background:#f44}
+.cell.lie{outline:2px dashed #fd0;outline-offset:-3px}
+.cell.fixe{opacity:.55;cursor:not-allowed}
+.outils{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.outil{padding:9px 13px;border:2px solid #444;cursor:pointer;background:#111;font-size:13px}
+.outil:hover{border-color:var(--c)}
+.outil.actif{border-color:var(--c);background:var(--c);color:#000}
+.champ{background:#111;border:2px solid var(--c);color:#fff;font-family:inherit;padding:7px;font-size:13px}
+.zone-code{width:100%;max-width:600px;min-height:120px;padding:10px;background:#111;border:2px solid var(--c);color:#fff;font-family:inherit;font-size:12px;resize:vertical}
+.persos{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;max-width:800px;margin:20px auto}
+.perso-card{border:2px solid var(--c);padding:12px;background:rgba(0,0,0,.6)}
+.perso-card .nom{font-size:16px;font-weight:bold;margin-bottom:4px;cursor:pointer;padding:4px}
+.perso-card .btn{padding:6px 10px;margin:3px;font-size:12px}
+.msg{min-height:18px;color:#fd0;font-size:13px}
+</style>
+</head>
+<body class="diff-1">
+<div id="ecran">
+
+  <div id="menu-principal">
+    <h1>◆ PIXEL MAZE ◆</h1>
+    <p class="sous-titre">Progresse à travers les difficultés</p><br>
+    <div class="menu-item" onclick="afficherDifficultes()">▶ JOUER</div>
+    <div class="menu-item" onclick="afficherMenuEditeur()">✏️ ÉDITEUR DE NIVEAUX</div>
+    <div class="menu-item" onclick="afficherRegles()">📖 RÈGLES</div>
+    <div class="menu-item" onclick="quitter()">✖ QUITTER</div>
+  </div>
+
+  <div id="menu-difficultes" class="hidden">
+    <h1>◆ DIFFICULTÉS ◆</h1>
+    <p class="sous-titre">Obtiens 50 niveaux ★★★ pour débloquer la suivante</p>
+    <div class="difficultes" id="liste-difficultes"></div><br>
+    <button class="btn" onclick="retourMenu()">◀ RETOUR</button>
+  </div>
+
+  <div id="menu-niveaux" class="hidden">
+    <h1 id="titre-diff">DIFFICULTÉ</h1>
+    <p class="sous-titre" id="sous-titre-diff"></p>
+    <div class="grille-niveaux" id="grille-niveaux"></div><br>
+    <button class="btn" onclick="afficherDifficultes()">◀ DIFFICULTÉS</button>
+  </div>
+
+  <div id="regles" class="hidden">
+    <h1>📖 RÈGLES</h1><br>
+    <p style="color:#0ff">◆ Vous = pixel CYAN</p>
+    <p style="color:var(--c)">◆ Murs = pixels colorés selon la difficulté</p>
+    <p style="color:#ff0">◆ Trésor = pixel OR</p>
+    <p style="color:#f44">◆ Boutons = pixels ROUGE CLAIR</p>
+    <p>◆ Marchez sur un bouton pour ouvrir un mur</p>
+    <p>◆ Déplacements : Z Q S D ou flèches</p>
+    <p>◆ M = retour au menu</p><br>
+    <p style="color:#ff0">★★★ ≤ 115% du chemin optimal</p>
+    <p style="color:#ff0">★★ ≤ 160% du chemin optimal</p>
+    <p style="color:#ff0">★ = niveau terminé</p><br>
+    <p style="color:var(--l)">★ 50 niveaux ★★★ pour débloquer la difficulté suivante !</p><br>
+    <button class="btn" onclick="retourMenu()">◀ RETOUR</button>
+  </div>
+
+  <div id="jeu" class="hidden">
+    <div class="hud"><span id="niveau-info">NIVEAU</span><span id="coups-info">Coups : 0</span></div>
+    <canvas id="canvas"></canvas>
+    <div class="info" id="info-optimal"></div>
+    <div class="info">
+      <button class="btn" onclick="regenerer()">🔄 RECOMMENCER</button>
+      <button class="btn" onclick="retourMenu()">◀ MENU</button>
+    </div>
+  </div>
+
+  <div id="victoire" class="hidden">
+    <h1>★ TRÉSOR TROUVÉ ! ★</h1>
+    <p class="info" id="score-niveau"></p>
+    <p class="info" id="etoiles-gagnees"></p>
+    <p class="info" id="progression-diff"></p><br>
+    <button class="btn" id="btn-suivant" onclick="niveauSuivant()">▶ SUIVANT</button>
+    <button class="btn" onclick="regenerer()">🔄 REFAIRE</button>
+    <button class="btn" onclick="retourNiveaux()">◀ NIVEAUX</button>
+    <button class="btn" onclick="retourMenu()">◀ MENU</button>
+  </div>
+
+  <div id="menu-editeur" class="hidden">
+    <h1>✏️ ÉDITEUR</h1>
+    <p class="sous-titre">Créez et partagez vos propres niveaux</p><br>
+    <div class="menu-item" onclick="creerNouveauNiveau()">➕ CRÉER UN NIVEAU</div>
+    <div class="menu-item" onclick="afficherNiveauxPerso()">📂 MES NIVEAUX</div>
+    <div class="menu-item" onclick="afficherImportNiveau()">📥 IMPORTER UN NIVEAU</div><br>
+    <button class="btn" onclick="retourMenu()">◀ RETOUR</button>
+  </div>
+
+  <div id="editeur" class="hidden">
+    <h1>✏️ ÉDITION</h1>
+    <div class="editeur-container">
+      <div>
+        <input class="champ" id="ed-nom" placeholder="Nom du niveau" maxlength="24">
+        <select class="champ" id="ed-taille" onchange="changerTailleEditeur()"></select>
+      </div>
+      <div class="outils" id="outils">
+        <div class="outil actif" data-o="mur" onclick="selectionnerOutil('mur')">🟥 Mur</div>
+        <div class="outil" data-o="sol" onclick="selectionnerOutil('sol')">⬛ Sol</div>
+        <div class="outil" data-o="depart" onclick="selectionnerOutil('depart')">🟦 Départ</div>
+        <div class="outil" data-o="arrivee" onclick="selectionnerOutil('arrivee')">🟨 Arrivée</div>
+        <div class="outil" data-o="bouton" onclick="selectionnerOutil('bouton')">🔴 Bouton</div>
+      </div>
+      <div class="msg" id="ed-msg"></div>
+      <div class="editeur-grille" id="editeur-grille"></div>
+      <div>
+        <button class="btn" onclick="validerNiveau()">✓ VALIDER</button>
+        <button class="btn" onclick="annulerEdition()">✖ ANNULER</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="niveaux-perso" class="hidden">
+    <h1>📂 MES NIVEAUX</h1>
+    <div class="persos" id="liste-niveaux-perso"></div><br>
+    <button class="btn" onclick="afficherMenuEditeur()">◀ RETOUR</button>
+  </div>
+
+  <div id="export-niveau" class="hidden">
+    <h1>📤 EXPORTER</h1>
+    <p class="info">Copiez ce code pour partager votre niveau :</p>
+    <textarea class="zone-code" id="code-export" readonly></textarea>
+    <p class="msg" id="copie-msg"></p>
+    <button class="btn" onclick="copierCode()">📋 COPIER</button>
+    <button class="btn" onclick="afficherNiveauxPerso()">◀ RETOUR</button>
+  </div>
+
+  <div id="import-niveau" class="hidden">
+    <h1>📥 IMPORTER</h1>
+    <p class="info">Collez le code du niveau à importer :</p>
+    <textarea class="zone-code" id="code-import" placeholder="Collez le code ici..."></textarea>
+    <p class="msg" id="import-msg"></p>
+    <button class="btn" onclick="importerNiveau()">✓ IMPORTER</button>
+    <button class="btn" onclick="afficherMenuEditeur()">◀ RETOUR</button>
+  </div>
+
+</div>
+
+<script>
+// ===== CONFIG =====
+const DIFFICULTES = [
+  {id:1,nom:"ROUGE",desc:"L'initiation",tailles:[7,7,8,8,9,9,10,10,11,11],couleurs:{mur:'#ff2222',murSombre:'#880000'}},
+  {id:2,nom:"ORANGE",desc:"L'épreuve",tailles:[9,10,10,11,11,12,12,13,13,14],couleurs:{mur:'#ff8800',murSombre:'#884400'}},
+  {id:3,nom:"VERT",desc:"Le défi",tailles:[11,12,12,13,13,14,14,15,15,16],couleurs:{mur:'#00dd44',murSombre:'#006622'}},
+  {id:4,nom:"VIOLET",desc:"L'ultime",tailles:[13,14,14,15,15,16,16,17,17,18],couleurs:{mur:'#aa44ff',murSombre:'#550088'}}
+];
+const NIVEAUX_PAR_DIFF = 50, NIVEAUX_POUR_DEBLOQUER = 50;
+const $ = id => document.getElementById(id);
+
+// ===== VARIABLES =====
+let canvas, ctx, carte = [], boutons = [];
+let joueurX = 0, joueurY = 0, nbCoups = 0, TAILLE_PIXEL = 20;
+let diffActuelle = 1, niveauLocal = 1, niveauGlobal = 1, coupsOptimaux = 0;
+let modeJeu = 'normal', niveauPersoActuel = null;
+let tresor = {x:0,y:0};
+let edGrille = [], edBoutons = [], edTaille = 15, outilActif = 'mur', edLien = null, peint = false;
+
+// ===== STOCKAGE SÉCURISÉ =====
+const memoire = {};
+function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return memoire[k] || null; } }
+function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){ memoire[k] = v; } }
+
+// ===== RNG =====
+function mulberry32(seed){
+  return function(){
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ t >>> 15, t | 1);
+    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+let rng = Math.random;
+
+// ===== PROGRESSION =====
+function getProgression(){
+  let p = {};
+  try { p = JSON.parse(lsGet('pixelmaze_prog3') || '{}') || {}; } catch(e){ p = {}; }
+  if (!p.niveaux) p.niveaux = {};
+  if (!p.diffDebloquee) p.diffDebloquee = 1;
+  if (!p.niveauxPerso) p.niveauxPerso = [];
+  return p;
+}
+function saveProgression(d){ lsSet('pixelmaze_prog3', JSON.stringify(d)); }
+function getNiveauInfo(id){ return getProgression().niveaux[id] || {meilleur:0,etoiles:0}; }
+function compterEtoilesParDiff(diffId){
+  const p = getProgression(); let n = 0;
+  for (let i = (diffId-1)*NIVEAUX_PAR_DIFF+1; i <= diffId*NIVEAUX_PAR_DIFF; i++)
+    if (p.niveaux[i] && p.niveaux[i].etoiles === 3) n++;
+  return n;
+}
+function isDiffDebloquee(id){ return id <= getProgression().diffDebloquee; }
+function debloquerDiffSuivante(){
+  const p = getProgression();
+  if (p.diffDebloquee < 4){ p.diffDebloquee++; saveProgression(p); }
+}
+function calculerEtoiles(coups){
+  if (coups <= Math.floor(coupsOptimaux*1.15)) return 3;
+  if (coups <= Math.floor(coupsOptimaux*1.6)) return 2;
+  return 1;
+}
+function enregistrerScore(id, coups){
+  const p = getProgression();
+  if (!p.niveaux[id]) p.niveaux[id] = {meilleur:coups,etoiles:0};
+  if (coups < p.niveaux[id].meilleur) p.niveaux[id].meilleur = coups;
+  const e = calculerEtoiles(coups);
+  if (e > p.niveaux[id].etoiles) p.niveaux[id].etoiles = e;
+  saveProgression(p);
+  return e;
+}
+
+// ===== GÉNÉRATION =====
+function genererLabyrinthe(n){
+  const taille = n*2+1, g = [], vu = [];
+  for (let y=0;y<taille;y++){ g[y]=[]; for (let x=0;x<taille;x++) g[y][x]='#'; }
+  for (let y=0;y<n;y++){ vu[y]=[]; for (let x=0;x<n;x++) vu[y][x]=false; }
+  const D = [[0,-1],[1,0],[0,1],[-1,0]];
+  function creuser(cx,cy){
+    vu[cy][cx]=true; g[cy*2+1][cx*2+1]='.';
+    const dirs = [...D].sort(()=>rng()-0.5);
+    for (const [dx,dy] of dirs){
+      const nx=cx+dx, ny=cy+dy;
+      if (nx>=0&&nx<n&&ny>=0&&ny<n&&!vu[ny][nx]){ g[cy*2+1+dy][cx*2+1+dx]='.'; creuser(nx,ny); }
+    }
+  }
+  creuser(0,0);
+  for (let i=0;i<Math.floor(n*1.5);i++){
+    const x = Math.floor(rng()*(taille-2))+1, y = Math.floor(rng()*(taille-2))+1;
+    if (g[y][x]==='#'){
+      if (x%2===0&&y%2===1) g[y][x]='.';
+      else if (x%2===1&&y%2===0) g[y][x]='.';
+    }
+  }
+  return g;
+}
+
+function trouverCheminBFS(g,sx,sy,tx,ty){
+  const t=g.length, par=[], vu=[];
+  for (let y=0;y<t;y++){ vu[y]=[]; par[y]=[]; for (let x=0;x<t;x++){ vu[y][x]=false; par[y][x]=null; } }
+  const file=[[sx,sy]]; vu[sy][sx]=true;
+  const D=[[0,-1],[1,0],[0,1],[-1,0]];
+  while (file.length){
+    const [x,y]=file.shift();
+    if (x===tx&&y===ty){
+      const ch=[]; let cx=tx, cy=ty;
+      while (cx!==sx||cy!==sy){ ch.push([cx,cy]); const p=par[cy][cx]; cx=p[0]; cy=p[1]; }
+      ch.push([sx,sy]); return ch.reverse();
+    }
+    for (const [dx,dy] of D){
+      const nx=x+dx, ny=y+dy;
+      if (ny>=0&&ny<t&&nx>=0&&nx<t&&!vu[ny][nx]&&g[ny][nx]!=='#'){ vu[ny][nx]=true; par[ny][nx]=[x,y]; file.push([nx,ny]); }
+    }
+  }
+  return null;
+}
+
+function ajouterBoutons(g){
+  const taille=g.length;
+  const chemin = trouverCheminBFS(g,1,1,taille-2,taille-2);
+  if (!chemin) return [];
+  const liste=[], nb=Math.floor(rng()*3);
+  const utilisable = chemin.slice(1,-1);
+  for (let i=0;i<nb&&utilisable.length>0;i++){
+    let ok=false, essais=0;
+    while (!ok && essais<50){
+      essais++;
+      const idx=Math.floor(rng()*utilisable.length);
+      const [bx,by]=utilisable[idx];
+      if (g[by][bx]!=='.') continue;
+      const murs=[];
+      for (let y=1;y<taille-1;y++) for (let x=1;x<taille-1;x++){
+        if (g[y][x]==='#' && Math.abs(x-bx)+Math.abs(y-by)>=3 && ((x%2===0&&y%2===1)||(x%2===1&&y%2===0))) murs.push([x,y]);
+      }
+      if (murs.length){
+        const [mx,my]=murs[Math.floor(rng()*murs.length)];
+        liste.push({bx,by,mx,my,active:false});
+        g[by][bx]='B'; ok=true; utilisable.splice(idx,1);
+      }
+    }
+  }
+  return liste;
+}
+
+function calculerCheminOptimal(c,sx,sy,tx,ty){
+  const ch = trouverCheminBFS(c,sx,sy,tx,ty);
+  return ch ? ch.length-1 : -1;
+}
+
+// ===== NAVIGATION =====
+function cacherTout(){
+  ['menu-principal','menu-difficultes','menu-niveaux','regles','jeu','victoire','menu-editeur','editeur','niveaux-perso','export-niveau','import-niveau']
+    .forEach(id => $(id).classList.add('hidden'));
+}
+function montrer(id){ cacherTout(); $(id).classList.remove('hidden'); }
+function retourMenu(){ montrer('menu-principal'); }
+function afficherRegles(){ montrer('regles'); }
+function quitter(){
+  document.body.innerHTML = '<h1 style="color:#f00;text-align:center;margin-top:40vh;text-shadow:0 0 20px #f00;">Merci d\'avoir joué !<br><br><small>Fermez cet onglet.</small></h1>';
+}
+function appliquerThemeDiff(id){ document.body.className = 'diff-' + id; }
+function retourNiveaux(){ if (modeJeu==='perso') afficherNiveauxPerso(); else afficherNiveauxDiff(); }
+
+function afficherDifficultes(){
+  montrer('menu-difficultes');
+  const liste=$('liste-difficultes'); liste.innerHTML='';
+  DIFFICULTES.forEach(diff=>{
+    const deb=isDiffDebloquee(diff.id), e3=compterEtoilesParDiff(diff.id);
+    const card=document.createElement('div');
+    card.className='diff-card d'+diff.id+(deb?'':' locked');
+    const pct=Math.min(100,e3/NIVEAUX_POUR_DEBLOQUER*100);
+    if (deb){
+      card.innerHTML=`<div class="diff-nom">${diff.nom}</div><div class="diff-desc">${diff.desc}</div>
+        <div class="progression-bar"><div class="progression-fill" style="width:${pct}%;background:linear-gradient(90deg,${diff.couleurs.murSombre},${diff.couleurs.mur})"></div></div>
+        <div class="progression-text">${e3} / ${NIVEAUX_POUR_DEBLOQUER} ★★★</div>`;
+      card.onclick=()=>{ diffActuelle=diff.id; afficherNiveauxDiff(); };
+    } else {
+      card.innerHTML=`<div class="diff-nom">${diff.nom}</div><div class="lock-icon">🔒</div>
+        <div class="diff-desc">Terminez ${NIVEAUX_POUR_DEBLOQUER} niveaux ★★★ dans la difficulté précédente</div>`;
+    }
+    liste.appendChild(card);
+  });
+}
+
+function afficherNiveauxDiff(){
+  modeJeu='normal';
+  montrer('menu-niveaux');
+  appliquerThemeDiff(diffActuelle);
+  const diff=DIFFICULTES[diffActuelle-1];
+  $('titre-diff').textContent=`◆ ${diff.nom} ◆`;
+  $('sous-titre-diff').textContent=diff.desc;
+  const grille=$('grille-niveaux'); grille.innerHTML='';
+  const debut=(diffActuelle-1)*NIVEAUX_PAR_DIFF+1;
+  for (let i=1;i<=NIVEAUX_PAR_DIFF;i++){
+    const info=getNiveauInfo(debut+i-1);
+    const card=document.createElement('div');
+    card.className='niveau-card'+(info.etoiles===3?' parfait':info.etoiles>0?' termine':'');
+    let h=''; for (let e=0;e<3;e++) h+=`<span class="${e<info.etoiles?'etoile-pleine':'etoile-vide'}">★</span>`;
+    card.innerHTML=`<div class="niveau-num">${i}</div><div>${h}</div>`;
+    card.onclick=()=>demarrerNiveau(diffActuelle,i);
+    grille.appendChild(card);
+  }
+}
+
+// ===== DÉMARRAGE =====
+function demarrerNiveau(diffId,nl){
+  modeJeu='normal'; diffActuelle=diffId; niveauLocal=nl;
+  niveauGlobal=(diffId-1)*NIVEAUX_PAR_DIFF+nl;
+  rng=mulberry32(diffId*10000+nl*137);
+  appliquerThemeDiff(diffId);
+  genererNiveau();
+}
+
+function regenerer(){
+  if (modeJeu==='perso'){ jouerNiveauPerso(niveauPersoActuel); return; }
+  rng=mulberry32(diffActuelle*10000+niveauLocal*137);
+  genererNiveau();
+}
+
+function choisirTaillePixel(cases){
+  if (cases<=19) return 26;
+  if (cases<=25) return 22;
+  if (cases<=31) return 18;
+  return 14;
+}
+
+function lancerPartie(titre){
+  const taille=carte.length;
+  TAILLE_PIXEL=choisirTaillePixel(taille);
+  carte[tresor.y][tresor.x]='T';
+  coupsOptimaux=calculerCheminOptimal(carte,joueurX,joueurY,tresor.x,tresor.y);
+  canvas.width=taille*TAILLE_PIXEL; canvas.height=taille*TAILLE_PIXEL;
+  nbCoups=0;
+  montrer('jeu');
+  $('niveau-info').textContent=titre;
+  $('coups-info').textContent='Coups : 0';
+  $('info-optimal').textContent=`Optimal : ${coupsOptimaux} | ★★★ ≤ ${Math.floor(coupsOptimaux*1.15)} | ★★ ≤ ${Math.floor(coupsOptimaux*1.6)}`;
+  dessiner();
+}
+
+function genererNiveau(){
+  const diff=DIFFICULTES[diffActuelle-1];
+  const n=diff.tailles[(niveauLocal-1)%diff.tailles.length];
+  carte=genererLabyrinthe(n);
+  boutons=ajouterBoutons(carte);
+  joueurX=1; joueurY=1;
+  tresor={x:carte.length-2,y:carte.length-2};
+  lancerPartie(`${diff.nom} - Niv. ${niveauLocal}`);
+}
+
+function jouerNiveauPerso(idx){
+  const p=getProgression(), niv=p.niveauxPerso[idx];
+  if (!niv) return afficherNiveauxPerso();
+  modeJeu='perso'; niveauPersoActuel=idx;
+  appliquerThemeDiff(1);
+  carte=niv.grille.map(l=>l.split(''));
+  boutons=niv.boutons.map(b=>({bx:b.bx,by:b.by,mx:b.mx,my:b.my,active:false}));
+  boutons.forEach(b=>{ carte[b.by][b.bx]='B'; carte[b.my][b.mx]='#'; });
+  joueurX=niv.depart.x; joueurY=niv.depart.y;
+  tresor={x:niv.arrivee.x,y:niv.arrivee.y};
+  lancerPartie('✏️ '+niv.nom);
+}
+
+// ===== DESSIN =====
+function dessinerPixel(x,y,cl,cs){
+  ctx.fillStyle=cl; ctx.fillRect(x,y,TAILLE_PIXEL,TAILLE_PIXEL);
+  ctx.fillStyle=cs;
+  ctx.fillRect(x,y+TAILLE_PIXEL-2,TAILLE_PIXEL,2);
+  ctx.fillRect(x+TAILLE_PIXEL-2,y,2,TAILLE_PIXEL);
+}
+
+function dessiner(){
+  const diff=DIFFICULTES[modeJeu==='perso'?0:diffActuelle-1], T=TAILLE_PIXEL;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  for (let y=0;y<carte.length;y++) for (let x=0;x<carte[y].length;x++){
+    const px=x*T, py=y*T, c=carte[y][x];
+    if (c==='#') dessinerPixel(px,py,diff.couleurs.mur,diff.couleurs.murSombre);
+    else if (c==='B'){
+      dessinerPixel(px,py,'#ff4444','#aa0000');
+      ctx.fillStyle='#ffaaaa'; ctx.fillRect(px+T/4,py+T/4,T/2,T/2);
+    } else if (c==='T'){
+      dessinerPixel(px,py,'#ffdd00','#aa7700');
+      ctx.fillStyle='#ffffaa'; ctx.fillRect(px+T/3,py+T/3,T/3,T/3);
+    } else dessinerPixel(px,py,'#1a1a1a','#0a0a0a');
+  }
+  const jx=joueurX*T, jy=joueurY*T;
+  dessinerPixel(jx,jy,'#00ffff','#006688');
+  ctx.fillStyle='#fff'; ctx.fillRect(jx+T/3,jy+T/3,T/3,T/3);
+}
+
+// ===== DÉPLACEMENT =====
+function deplacer(dx,dy){
+  const nx=joueurX+dx, ny=joueurY+dy;
+  if (ny<0||ny>=carte.length||nx<0||nx>=carte[ny].length) return;
+  if (carte[ny][nx]==='#') return;
+  joueurX=nx; joueurY=ny; nbCoups++;
+  $('coups-info').textContent='Coups : '+nbCoups;
+  if (carte[ny][nx]==='B') activerBouton(nx,ny);
+  if (carte[ny][nx]==='T'){ niveauTermine(); return; }
+  dessiner();
+}
+
+function activerBouton(bx,by){
+  for (const b of boutons){
+    if (b.bx===bx&&b.by===by&&!b.active){
+      b.active=true; carte[b.my][b.mx]='.'; carte[by][bx]='.'; break;
+    }
+  }
+}
+
+function etoilesHTML(n){
+  let h=''; for (let i=0;i<3;i++) h+=`<span class="${i<n?'etoile-pleine':'etoile-vide'}">★</span>`;
+  return h;
+}
+
+function niveauTermine(){
+  let etoiles, prog='', msg='';
+  if (modeJeu==='perso'){
+    etoiles=calculerEtoiles(nbCoups);
+    prog='Niveau personnalisé';
+    $('btn-suivant').classList.add('hidden');
+  } else {
+    $('btn-suivant').classList.remove('hidden');
+    etoiles=enregistrerScore(niveauGlobal,nbCoups);
+    const e3=compterEtoilesParDiff(diffActuelle);
+    if (diffActuelle<4 && e3>=NIVEAUX_POUR_DEBLOQUER && getProgression().diffDebloquee===diffActuelle){
+      debloquerDiffSuivante(); msg='🎉 NOUVELLE DIFFICULTÉ DÉBLOQUÉE !';
+    }
+    prog = diffActuelle<4 ? (msg || `Progression : ${e3} / ${NIVEAUX_POUR_DEBLOQUER} ★★★`) : '★ DIFFICULTÉ MAX ★';
+  }
+  montrer('victoire');
+  $('score-niveau').textContent=`Terminé en ${nbCoups} coups (Optimal : ${coupsOptimaux})`;
+  $('etoiles-gagnees').innerHTML='Étoiles : '+etoilesHTML(etoiles);
+  $('progression-diff').textContent=prog;
+}
+
+function niveauSuivant(){
+  if (niveauLocal<NIVEAUX_PAR_DIFF) demarrerNiveau(diffActuelle,niveauLocal+1);
+  else if (diffActuelle<4 && isDiffDebloquee(diffActuelle+1)) demarrerNiveau(diffActuelle+1,1);
+  else afficherDifficultes();
+}
+
+// ===== ÉDITEUR =====
+function afficherMenuEditeur(){ montrer('menu-editeur'); }
+
+function creerNouveauNiveau(){
+  const sel=$('ed-taille');
+  if (!sel.options.length){
+    for (let t=7;t<=31;t+=2){ const o=document.createElement('option'); o.value=t; o.textContent=`${t} × ${t}`; sel.appendChild(o); }
+  }
+  edTaille=15; sel.value='15'; $('ed-nom').value='';
+  initEditeur();
+  montrer('editeur');
+}
+
+function changerTailleEditeur(){ edTaille=parseInt($('ed-taille').value); initEditeur(); }
+
+function initEditeur(){
+  edGrille=[]; edBoutons=[]; edLien=null;
+  for (let y=0;y<edTaille;y++){
+    edGrille[y]=[];
+    for (let x=0;x<edTaille;x++)
+      edGrille[y][x]=(x===0||y===0||x===edTaille-1||y===edTaille-1)?'#':'.';
+  }
+  edGrille[1][1]='S'; edGrille[edTaille-2][edTaille-2]='T';
+  selectionnerOutil('mur');
+  const g=$('editeur-grille');
+  g.style.gridTemplateColumns=`repeat(${edTaille},var(--cs))`;
+  g.style.setProperty('--cs',Math.max(14,Math.min(30,Math.floor(560/edTaille)))+'px');
+  g.onmousedown=e=>{ peint=true; clicCase(e); e.preventDefault(); };
+  g.onmouseover=e=>{ if (peint) clicCase(e); };
+  g.onpointerdown=e=>{ if (e.pointerType==='touch'){ peint=true; clicCase(e); } };
+  g.onpointermove=e=>{
+    if (peint && e.pointerType==='touch'){
+      const el=document.elementFromPoint(e.clientX,e.clientY);
+      if (el && el.classList.contains('cell')) appliquer(+el.dataset.x,+el.dataset.y);
+    }
+  };
+  renderEditeur();
+}
+document.addEventListener('mouseup',()=>{ peint=false; });
+document.addEventListener('pointerup',()=>{ peint=false; });
+
+function selectionnerOutil(o){
+  outilActif=o;
+  if (o!=='bouton') annulerLien();
+  document.querySelectorAll('.outil').forEach(el=>el.classList.toggle('actif',el.dataset.o===o));
+}
+
+function annulerLien(){
+  if (edLien!==null && edBoutons[edLien] && edBoutons[edLien].mx===undefined){
+    const b=edBoutons[edLien]; edGrille[b.by][b.bx]='.'; edBoutons.splice(edLien,1);
+  }
+  edLien=null; $('ed-msg').textContent='';
+}
+
+function clicCase(e){
+  const c=e.target.closest ? e.target.closest('.cell') : null;
+  if (c) appliquer(+c.dataset.x,+c.dataset.y);
+}
+
+function retirerLiensDe(x,y){
+  edBoutons=edBoutons.filter(b=>!((b.bx===x&&b.by===y)||(b.mx===x&&b.my===y)));
+}
+
+function appliquer(x,y){
+  if (x<=0||y<=0||x>=edTaille-1||y>=edTaille-1) return;
+  const cur=edGrille[y][x];
+  // mode liaison d'un bouton : on attend un mur
+  if (edLien!==null){
+    if (cur==='#'){
+      edBoutons[edLien].mx=x; edBoutons[edLien].my=y; edLien=null;
+      $('ed-msg').textContent='Bouton relié ✓ (mur entouré en pointillés)';
+    } else $('ed-msg').textContent='Cliquez sur un MUR pour le relier au bouton.';
+    return renderEditeur();
+  }
+  if (outilActif==='mur'||outilActif==='sol'){
+    if (cur==='S'||cur==='T') return;
+    if (cur==='B'||cur==='#') retirerLiensDe(x,y);
+    edGrille[y][x]=outilActif==='mur'?'#':'.';
+  } else if (outilActif==='depart'||outilActif==='arrivee'){
+    const ch=outilActif==='depart'?'S':'T', autre=outilActif==='depart'?'T':'S';
+    if (cur===autre) return;
+    retirerLiensDe(x,y);
+    for (let j=0;j<edTaille;j++) for (let i=0;i<edTaille;i++) if (edGrille[j][i]===ch) edGrille[j][i]='.';
+    edGrille[y][x]=ch;
+  } else if (outilActif==='bouton'){
+    if (cur!=='.') return;
+    edGrille[y][x]='B';
+    edBoutons.push({bx:x,by:y}); edLien=edBoutons.length-1;
+    $('ed-msg').textContent='Cliquez maintenant sur le mur que ce bouton doit ouvrir.';
+  }
+  renderEditeur();
+}
+
+function renderEditeur(){
+  const g=$('editeur-grille'); g.innerHTML='';
+  const liens=new Set(edBoutons.filter(b=>b.mx!==undefined).map(b=>b.mx+','+b.my));
+  for (let y=0;y<edTaille;y++) for (let x=0;x<edTaille;x++){
+    const d=document.createElement('div'), c=edGrille[y][x];
+    d.className='cell '+({'#':'mur','.':'sol','S':'depart','T':'arrivee','B':'bouton'})[c];
+    if (liens.has(x+','+y)) d.classList.add('lie');
+    if (x===0||y===0||x===edTaille-1||y===edTaille-1) d.classList.add('fixe');
+    d.dataset.x=x; d.dataset.y=y;
+    g.appendChild(d);
+  }
+}
+
+function annulerEdition(){ edLien=null; afficherMenuEditeur(); }
+
+function validerNiveau(){
+  // retirer les boutons sans mur relié
+  edBoutons.filter(b=>b.mx===undefined).forEach(b=>{ edGrille[b.by][b.bx]='.'; });
+  edBoutons=edBoutons.filter(b=>b.mx!==undefined); edLien=null;
+  let dep=null, arr=null;
+  for (let y=0;y<edTaille;y++) for (let x=0;x<edTaille;x++){
+    if (edGrille[y][x]==='S') dep={x,y};
+    if (edGrille[y][x]==='T') arr={x,y};
+  }
+  if (!dep||!arr){ renderEditeur(); $('ed-msg').textContent='Il faut placer un Départ ET une Arrivée.'; return; }
+  const test=edGrille.map(l=>l.map(c=>c==='#'?'#':'.'));
+  if (!trouverCheminBFS(test,dep.x,dep.y,arr.x,arr.y)){
+    renderEditeur(); $('ed-msg').textContent='Aucun chemin entre le Départ et l\'Arrivée (sans ouvrir de mur).'; return;
+  }
+  const p=getProgression();
+  const nom=($('ed-nom').value.trim()||('Niveau '+(p.niveauxPerso.length+1))).slice(0,24);
+  p.niveauxPerso.push({
+    nom, taille:edTaille, depart:dep, arrivee:arr,
+    grille:edGrille.map(l=>l.map(c=>(c==='S'||c==='T'||c==='B')?'.':c).join('')),
+    boutons:edBoutons.map(b=>({bx:b.bx,by:b.by,mx:b.mx,my:b.my}))
+  });
+  saveProgression(p);
+  afficherNiveauxPerso();
+}
+
+function afficherNiveauxPerso(){
+  montrer('niveaux-perso');
+  const liste=$('liste-niveaux-perso'); liste.innerHTML='';
+  const p=getProgression();
+  if (!p.niveauxPerso.length){
+    liste.innerHTML='<p class="info" style="grid-column:1/-1">Aucun niveau pour l\'instant.</p>'; return;
+  }
+  p.niveauxPerso.forEach((niv,i)=>{
+    const card=document.createElement('div'); card.className='perso-card';
+    const nom=document.createElement('div'); nom.className='nom'; nom.textContent='▶ '+niv.nom;
+    nom.onclick=()=>jouerNiveauPerso(i);
+    const info=document.createElement('div'); info.className='info';
+    info.textContent=`${niv.taille}×${niv.taille} · ${niv.boutons.length} bouton(s)`;
+    const ex=document.createElement('button'); ex.className='btn'; ex.textContent='📤 Exporter';
+    ex.onclick=()=>exporterNiveau(i);
+    const sup=document.createElement('button'); sup.className='btn'; sup.textContent='🗑 Supprimer';
+    sup.onclick=()=>{
+      if (!sup.dataset.ok){ sup.dataset.ok='1'; sup.textContent='Confirmer ?'; return; }
+      const q=getProgression(); q.niveauxPerso.splice(i,1); saveProgression(q); afficherNiveauxPerso();
+    };
+    card.append(nom,info,ex,sup); liste.appendChild(card);
+  });
+}
+
+function encoder(obj){ return btoa(unescape(encodeURIComponent(JSON.stringify(obj)))); }
+function decoder(s){ return JSON.parse(decodeURIComponent(escape(atob(s.trim())))); }
+
+function exporterNiveau(i){
+  const niv=getProgression().niveauxPerso[i];
+  montrer('export-niveau');
+  $('code-export').value=encoder(niv);
+  $('copie-msg').textContent='';
+}
+
+function copierCode(){
+  const z=$('code-export'); z.select();
+  let ok=false;
+  try { ok=document.execCommand('copy'); } catch(e){}
+  if (!ok && navigator.clipboard) navigator.clipboard.writeText(z.value).then(()=>{ $('copie-msg').textContent='Copié ✓'; }).catch(()=>{});
+  $('copie-msg').textContent=ok?'Copié ✓':'Sélectionné : faites Ctrl+C pour copier.';
+}
+
+function afficherImportNiveau(){
+  montrer('import-niveau'); $('code-import').value=''; $('import-msg').textContent='';
+}
+
+function niveauValide(n){
+  if (!n||typeof n!=='object'||!Array.isArray(n.grille)||!n.depart||!n.arrivee||!Array.isArray(n.boutons)) return false;
+  const t=n.grille.length;
+  if (t<5||t>41||n.grille.some(l=>typeof l!=='string'||l.length!==t||/[^#.]/.test(l))) return false;
+  const dansGrille=p=>p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>0&&p.y>0&&p.x<t-1&&p.y<t-1;
+  if (!dansGrille(n.depart)||!dansGrille(n.arrivee)) return false;
+  for (const b of n.boutons){
+    if (!dansGrille({x:b.bx,y:b.by})||!dansGrille({x:b.mx,y:b.my})) return false;
+    if (n.grille[b.by][b.bx]!=='.'||n.grille[b.my][b.mx]!=='#') return false;
+  }
+  return !!trouverCheminBFS(n.grille.map(l=>l.split('')),n.depart.x,n.depart.y,n.arrivee.x,n.arrivee.y);
+}
+
+function importerNiveau(){
+  let n;
+  try { n=decoder($('code-import').value); } catch(e){ $('import-msg').textContent='Code illisible.'; return; }
+  if (!niveauValide(n)){ $('import-msg').textContent='Ce code ne correspond pas à un niveau valide.'; return; }
+  const p=getProgression();
+  p.niveauxPerso.push({
+    nom:String(n.nom||'Importé').slice(0,24), taille:n.grille.length,
+    depart:{x:n.depart.x,y:n.depart.y}, arrivee:{x:n.arrivee.x,y:n.arrivee.y},
+    grille:n.grille, boutons:n.boutons.map(b=>({bx:b.bx,by:b.by,mx:b.mx,my:b.my}))
+  });
+  saveProgression(p);
+  afficherNiveauxPerso();
+}
+
+// ===== CONTRÔLES =====
+document.addEventListener('keydown',e=>{
+  if ($('jeu').classList.contains('hidden')) return;
+  switch(e.key.toLowerCase()){
+    case 'z': case 'arrowup': deplacer(0,-1); e.preventDefault(); break;
+    case 's': case 'arrowdown': deplacer(0,1); e.preventDefault(); break;
+    case 'q': case 'arrowleft': deplacer(-1,0); e.preventDefault(); break;
+    case 'd': case 'arrowright': deplacer(1,0); e.preventDefault(); break;
+    case 'm': retourMenu(); break;
+  }
+});
+
+window.addEventListener('load',()=>{
+  canvas=$('canvas'); ctx=canvas.getContext('2d'); ctx.imageSmoothingEnabled=false;
+});
+</script>
+</body>
+</html>
